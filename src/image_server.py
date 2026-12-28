@@ -106,7 +106,8 @@ def split(args, loras=None):
         body["prompt"] = LORA.sub("", body["prompt"])
         body["lora"] = []
         for name, weight in tags:
-            found = [p for p in lora_dir.glob(name + ".*") if p.suffix in (".safetensors", ".ckpt", ".gguf")]
+            # The exact name: "ink.*" would also find "ink.v2", and [ ] are not letters to glob.
+            found = [p for p in (lora_dir / (name + x) for x in (".safetensors", ".ckpt", ".gguf")) if p.is_file()]
             if not found:
                 return None
             path = found[0].relative_to(lora_dir).as_posix()

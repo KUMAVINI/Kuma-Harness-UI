@@ -41,6 +41,7 @@ SCHEDULERS = (
 )  # fmt: skip
 UPSCALE_STORE = "Real-ESRGAN"
 MAX_PIXELS = 40_000_000
+MASKED = ("sdxl", "anima", "qwen")  # Models that can redraw a painted part.
 LORA_ROWS = 3
 
 
@@ -298,7 +299,7 @@ class Extras:
 
     def family(self, entry=None):
         entry = entry or self.w.artModel.currentData() or {}
-        for name in ("krea", "anima", "turbo"):
+        for name in ("krea", "anima", "qwen", "turbo"):
             if entry.get(name):
                 return name
         return "sdxl"
@@ -306,11 +307,11 @@ class Extras:
     def guided(self):
         """Models made for few steps ignore CFG and the negative prompt."""
         entry = self.w.artModel.currentData() or {}
-        return self.family() in ("sdxl", "anima") and not entry.get("fast")
+        return self.family() in MASKED and not entry.get("fast")
 
     def instructing(self):
-        """Krea edits run their own script, which takes none of these options."""
-        return self.family() == "krea" and self.w.editing_image()
+        """Krea edits and references run their own script, which takes none of these."""
+        return self.family() == "krea" and (self.w.editing_image() or bool(self.w.refs))
 
     def refresh(self):
         family, plain = self.family(), not self.instructing()
@@ -318,7 +319,7 @@ class Extras:
             row.setVisible(plain)
         self.hires.setEnabled(plain)
         self.cfg.setEnabled(self.guided())
-        self.maskBox.setVisible(family in ("sdxl", "anima") and self.w.editing_image())
+        self.maskBox.setVisible(family in MASKED and self.w.editing_image())
         self.show_mask()
         self.list_loras()
 
@@ -590,7 +591,7 @@ class Extras:
                 if pick.currentData()
             ],
             mask=self.mask
-            if self.family() in ("sdxl", "anima") and self.w.editing_image()
+            if self.family() in MASKED and self.w.editing_image()
             else None,
         )
         return job
@@ -696,7 +697,7 @@ class Extras:
     def enlarge_file(self, source, factor, model, folder=None):
         """Upscale with the engine's own mode and keep the original.
 
-        With a folder, the result goes there under a name not yet used."""
+        The result gets a name not yet used, in the folder when one is given."""
         img = QImage(str(source))
         if img.isNull():
             raise RuntimeError(tr("이미지 파일을 열 수 없습니다."))
@@ -704,13 +705,11 @@ class Extras:
         pid = model.name == pid_image.WEIGHTS
         if (width * height if pid else img.width() * img.height() * 16) > MAX_PIXELS:
             raise RuntimeError(tr("이미지가 너무 커서 확대할 수 없습니다."))
-        out = source.with_name(f"{source.stem}-x{factor}.png")
-        if pid or (folder is not None and Path(folder) != source.parent):
-            out = Path(folder or source.parent) / out.name
-            n = 1
-            while out.exists():
-                out = out.with_name(f"{source.stem}-x{factor}-{n}.png")
-                n += 1
+        out = Path(folder or source.parent) / f"{source.stem}-x{factor}.png"
+        n = 1
+        while out.exists():  # Another upscaler may have made the first one.
+            out = out.with_name(f"{source.stem}-x{factor}-{n}.png")
+            n += 1
         w = self.w
         if pid:
             cmd = pid_image.command(model.parent, source, out, factor)
@@ -761,6 +760,9 @@ class Extras:
         path = path or w.lastimg or w.preview
         if w.busy:
             w.status.setText(tr("지금 하는 작업이 끝난 뒤 다시 눌러 주세요."))
+            return
+        if w.videos.process is not None:
+            w.status.setText(tr("영상 생성이 끝난 뒤 다시 시도하세요."))
             return
         if not path or not Path(path).is_file():
             w.status.setText(tr("먼저 이미지를 만들거나 최근 이미지에서 선택하세요."))

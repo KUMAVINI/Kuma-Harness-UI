@@ -16,6 +16,8 @@ from pathlib import Path
 from unittest.mock import patch
 
 os.environ.setdefault("QT_QPA_PLATFORM", "offscreen")
+strata = tempfile.TemporaryDirectory(ignore_cleanup_errors=True)
+os.environ["KUMA_STRATA_ROOT"] = strata.name  # Never the real models or engines.
 import library
 import studio
 from PySide6.QtCore import Qt
@@ -181,7 +183,7 @@ with tempfile.TemporaryDirectory() as temp:
         assert "😀" in warning.call_args[0][2]
     assert f.read_bytes() == "# 새 주석\r\n".encode("cp949")
 
-    # Image editing: SDXL only, ratio kept, exact-size source, restorable.
+    # Image editing: only with a model that can, exact-size source, restorable.
     w.artModel.clear()
     w.artModel.addItem("Turbo", {"turbo": True, "name": "Turbo", "path": "t"})
     w.artModel.addItem("WAI", {"turbo": False, "name": "WAI", "path": "wai"})
@@ -203,15 +205,18 @@ with tempfile.TemporaryDirectory() as temp:
     w.mode(1)
     w.artModel.setCurrentText("Turbo")
     assert not w.editBox.isHidden() and not w.editing_image()
-    assert w.set_base(photo) and w.artModel.currentText() == "WAI"
-    assert "WAI" in w.status.text()
-    w.artModel.setCurrentText("Turbo")
-    assert w.baseDetail.isHidden() and "생성" in w.go.text()
+    # The model in use stays; the status names the ones that can edit.
+    assert not w.set_base(photo) and w.artModel.currentText() == "Turbo"
+    assert "WAI" in w.status.text() and w.base is None
     w.artModel.setCurrentText("WAI")
-    assert not w.baseDetail.isHidden()
+    assert w.set_base(photo) and not w.baseDetail.isHidden()
+    w.artModel.setCurrentText("Turbo")
+    assert "지원하지 않습니다" in w.status.text() and "생성" in w.go.text()
+    w.artModel.setCurrentText("WAI")
     w.clear_base()
     w.input.add(photo)
     assert w.baseSource == "" and w.set_base(root / "photo.jpg")
+    w.fitButton.click()
     width, height = w.dimensions()
     assert abs(width / height - 1.5) < 0.1 and width % 64 == height % 64 == 0
     assert "수정" in w.go.text()
@@ -265,24 +270,27 @@ with tempfile.TemporaryDirectory() as temp:
         assert w.strength.isHidden() and not w.editBox.isHidden()
         assert "호숫가" in w.input.placeholderText() and "생성" in w.go.text()
         sizes = [w.sizebox.itemText(i) for i in range(w.sizebox.count())]
-        assert "1080 × 1920" not in sizes and "1024 × 1024" in sizes
+        assert "1080 × 1920" in sizes and "1024 × 1024" in sizes
         count, sent = len(runs), len(requests)
         ask(w, "a cabin by a lake")
         made = runs[-1]
         assert len(runs) == count + 1 and "--script" not in made
         assert made[made.index("-p") + 1] == "a cabin by a lake"
-        assert made[made.index("-W") + 1] == "1024" and "--llm" in made
+        assert made[made.index("-W") + 1] == str(width) and "--llm" in made  # The size stays.
         w.lastimg.with_suffix(".model").write_text("Krea 2 Edit", "utf8")  # Old name.
         w.reuse(w.gallery.item(0))
         assert w.artModel.currentText() == "Krea 2"
         count = len(runs)
         odd = photo.scaled(1000, 1000)
-        assert w.set_base(odd) and w.dimensions() == (1024, 1024)
+        assert w.set_base(odd)
+        w.fitButton.click()
+        assert w.dimensions() == (1024, 1024)
         assert "배경" in w.input.placeholderText() and "수정" in w.go.text()
-        w.sizebox.setCurrentText("1000x1000")
+        w.sizebox.setCurrentText("1001x1000")
         ask(w, "배경을 바꿔줘")
-        assert len(runs) == count and "16" in w.status.text()
+        assert len(runs) == count and "8의 배수" in w.status.text()
         assert w.set_base(root / "photo.jpg")
+        w.fitButton.click()
         instruction = '간판에 "A=1"이라고 써줘\n나머지는 그대로 둬'
         w.translate.setChecked(False)
         ask(w, instruction)
@@ -310,7 +318,7 @@ with tempfile.TemporaryDirectory() as temp:
         assert w.krea() and w.baseSource.endswith("photo.jpg")
         assert w.input.toPlainText() == english
 
-        # Unverified Krea variants still fall back to the original for edits.
+        # Unverified Krea variants draw, but edits need another model.
         extra = {"id": "e" * 32, "kind": "image", "turbo": False, "krea": True}
         w.artModel.addItem("Extra", extra | {"name": "Extra", "path": "extra.st"})
         w.clear_base()
@@ -318,8 +326,7 @@ with tempfile.TemporaryDirectory() as temp:
         ask(w, "a cabin by a lake")
         made = runs[-1]
         assert made[made.index("--diffusion-model") + 1] == "extra.st"
-        assert w.set_base(root / "photo.jpg") and w.artModel.currentText() != "Extra"
-        w.artModel.setCurrentText("Extra")
+        assert not w.set_base(root / "photo.jpg") and w.artModel.currentText() == "Extra"
         assert not w.editing_image() and "생성" in w.go.text()
         # A Noct registration made before this change keeps its own checkpoint.
         noct = root / "KreaNoct_V4_int8_convrot.safetensors"

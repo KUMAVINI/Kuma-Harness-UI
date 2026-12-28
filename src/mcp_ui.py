@@ -38,9 +38,13 @@ class Job(QObject):
     def run(self, work):
         def body():
             try:
-                self.done.emit(work(self.progress.emit), "")
+                found = work(self.progress.emit), ""
             except Exception as e:
-                self.done.emit(None, str(e) or type(e).__name__)
+                found = None, str(e) or type(e).__name__
+            try:
+                self.done.emit(*found)
+            except RuntimeError:
+                pass  # The window that asked was closed meanwhile.
 
         threading.Thread(target=body, daemon=True).start()
 

@@ -1,6 +1,8 @@
 """Choose one of the images made in the studio, seen as pictures."""
 
+import os
 import time
+from itertools import islice
 from pathlib import Path
 
 from PySide6.QtCore import QSize, Qt
@@ -28,11 +30,11 @@ def recent_images(w, most=MOST):
     folder = getattr(w, "outputFolder", None)
     if not folder or not Path(folder).is_dir():
         return []
-    found = [
-        f for f in sorted(Path(folder).glob("*.png"), key=lambda f: f.stat().st_mtime, reverse=True)
-        if f.with_suffix(".txt").exists() and not f.is_symlink()
-    ]
-    return found[:most]
+    with os.scandir(folder) as entries:  # Its times cost nothing extra, however many there are.
+        found = [e for e in entries if e.name.lower().endswith(".png") and e.is_file(follow_symlinks=False)]
+    found.sort(key=lambda e: (e.stat().st_mtime, e.name), reverse=True)  # The name when saved at once.
+    paths = (Path(e.path) for e in found)
+    return list(islice((p for p in paths if p.with_suffix(".txt").exists()), most))
 
 
 def thumb(path, size=SIZE):

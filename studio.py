@@ -5,7 +5,7 @@ from pathlib import Path
 from tempfile import TemporaryDirectory
 import re
 from PySide6.QtCore import QSize
-from PySide6.QtGui import QTextCharFormat, QTextDocument, QImageReader,QImage
+from PySide6.QtGui import QTextCharFormat, QTextDocument, QImage
 from PySide6.QtCore import (
     QFile,
     QItemSelectionModel,
@@ -427,6 +427,11 @@ class Studio(Jobs, QMainWindow):
         self.patch = None
         self.lastimg = None
         self.preview = None
+        self.canvasPicture = None, QPixmap()  # The file on the canvas, read once.
+        self.thumbs = {}  # Small pictures of the recent list, by file and time.
+        self.thumbTimer = QTimer(self)
+        self.thumbTimer.timeout.connect(self.draw_thumbs)
+        self.translated = {}  # Image prompts already put into English.
         self.base = None
         self.baseSource = ""
         self.refs = []  # More pictures for Krea 2 to follow: (picture, file).
@@ -464,11 +469,10 @@ class Studio(Jobs, QMainWindow):
         )
         self.image_access.window = self  # Workflows run through it.
         build(self, MODELS, OUT)
+        there = [f for _, f in KREA_EDIT_LORAS if (ROOT / "Image/krea2" / f).is_file()]
         for title, filename in KREA_EDIT_LORAS:
-            if (
-                filename == KREA_FILES["lora_path"]
-                or (ROOT / "Image/krea2" / filename).is_file()
-            ):
+            # With none installed, the one that is downloaded together with Krea 2.
+            if filename in (there or [KREA_FILES["lora_path"]]):
                 self.editLora.addItem(title, filename)
         self.extras = Extras(self, ROOT)
         self.painter = Painter(APP / "image-server.log", self.extras.loras)
@@ -1333,7 +1337,7 @@ class Studio(Jobs, QMainWindow):
         return self.task.returncode == 0
 
     def edit_lora(self):
-        """The first Krea 2 edit LoRA that is there, for several references."""
+        """The first Krea 2 edit LoRA that is there, for chat and workflows."""
         for _, name in KREA_EDIT_LORAS:
             if (ROOT / "Image/krea2" / name).is_file():
                 return name
@@ -1368,7 +1372,8 @@ class Studio(Jobs, QMainWindow):
                 )
             elif entry.get("krea"):
                 reference = init if source is not None else None
-                params = krea_args(prompt, size, seed, reference, out, entry["path"])
+                lora = self.edit_lora() if reference else None
+                params = krea_args(prompt, size, seed, reference, out, entry["path"], lora)
             elif entry.get("qwen"):
                 params = qwen_args(entry, prompt, size, seed, out, negative)
             elif entry.get("anima"):
@@ -1695,20 +1700,25 @@ class Studio(Jobs, QMainWindow):
         dialog.deleteLater()
 
     def refresh_gallery(self):
+        from image_picker import recent_images
+
         shown = str(self.lastimg or self.preview or "")
         self.gallery.blockSignals(True)
         self.gallery.clear()
-        for f in sorted(OUT.glob("*.png"), reverse=True)[:40]:
-            if not f.with_suffix(".txt").exists() or f.is_symlink():
-                continue
-            reader = QImageReader(str(f))
-            reader.setScaledSize(reader.size().scaled(55, 55, Qt.KeepAspectRatio))
-            icon = QIcon(QPixmap.fromImage(reader.read()))
+        drawn, self.thumbs = self.thumbs, {}
+        blank = QPixmap(55, 55)
+        blank.fill(Qt.transparent)
+        for f in recent_images(self, 40):
+            made = f.stat()
+            stamp = f"{f}|{made.st_mtime_ns}"
+            if stamp in drawn:
+                self.thumbs[stamp] = drawn[stamp]
             item = QListWidgetItem(
-                icon,
-                time.strftime("%m.%d   %H:%M:%S", time.localtime(f.stat().st_mtime)),
+                drawn.get(stamp) or QIcon(blank),
+                time.strftime("%m.%d   %H:%M:%S", time.localtime(made.st_mtime)),
             )
             item.setData(Qt.UserRole, str(f))
+            item.setData(Qt.UserRole + 1, stamp)
             self.gallery.addItem(item)
             line, r = frame("", 6, 0, True)
             r.addStretch()
@@ -1727,6 +1737,20 @@ class Studio(Jobs, QMainWindow):
             if str(f) == shown or self.gallery.count() == 1:
                 self.gallery.setCurrentItem(item)
         self.gallery.blockSignals(False)
+        self.thumbTimer.start(0)
+
+    def draw_thumbs(self):
+        """The pictures of the recent list, one per turn, so the window never waits."""
+        from image_picker import thumb
+
+        for i in range(self.gallery.count()):
+            item = self.gallery.item(i)
+            stamp = item.data(Qt.UserRole + 1)
+            if stamp not in self.thumbs:
+                self.thumbs[stamp] = QIcon(thumb(item.data(Qt.UserRole), 55))
+                item.setIcon(self.thumbs[stamp])
+                return
+        self.thumbTimer.stop()
 
     def view_image(self, item, _=None):
         """Show a past image without touching the prompt or settings."""
@@ -1816,27 +1840,33 @@ class Studio(Jobs, QMainWindow):
                 "생성 설정을 불러왔습니다. 변형하려면 시드를 무작위로 바꾸세요."
             )
             self.clear_base()
+            self.refs = []
             editfile = f.with_suffix(".edit")
             if editfile.exists():
                 edit = json.loads(editfile.read_text("utf8"))
-                self.strength.setValue(round(float(edit["strength"]) * 100))
+                gone = tr(
+                    "설정을 불러왔지만 참고 이미지를 찾지 못했습니다. 다시 선택하세요."
+                )
                 if self.krea():
-                    index = self.editLora.findData(
-                        edit.get("lora") or KREA_FILES["lora_path"]
-                    )
+                    lora = edit.get("lora") or self.edit_lora() or KREA_FILES["lora_path"]
+                    index = self.editLora.findData(lora)
                     if index >= 0:
                         self.editLora.setCurrentIndex(index)
                     else:
-                        message = tr(
-                            "{0} · 파일이 더 필요합니다: {1}", "LoRA", edit.get("lora")
-                        )
-                source = str(edit.get("source", ""))
-                if source and Path(source).is_file() and self.set_base(source):
-                    self.sizebox.setCurrentText(size)
-                else:
-                    message = tr(
-                        "설정을 불러왔지만 참고 이미지를 찾지 못했습니다. 다시 선택하세요."
-                    )
+                        message = tr("{0} · 파일이 더 필요합니다: {1}", "LoRA", lora)
+                if "strength" in edit:  # Not there when it only followed references.
+                    self.strength.setValue(round(float(edit["strength"]) * 100))
+                    source = str(edit.get("source", ""))
+                    if source and Path(source).is_file() and self.set_base(source):
+                        self.sizebox.setCurrentText(size)
+                    else:
+                        message = gone
+                for path in edit.get("refs", []):
+                    try:
+                        self.refs.append((read_image(path, 2048), str(path)))
+                    except (ValueError, OSError):
+                        message = gone
+            self.show_refs()
             self.status.setText(message)
         except (ValueError, OSError, KeyError, TypeError):
             self.status.setText(tr("이미지 설정을 읽을 수 없습니다."))
@@ -2219,6 +2249,7 @@ class Studio(Jobs, QMainWindow):
             tr("참조 추가 · {0}/{1}", len(self.refs), MOST) if self.refs else tr("참조 이미지 추가")
         )
         self.refHint.setVisible(bool(self.refs))
+        self.extras.refresh()  # Following pictures takes none of the extra options.
         self.refresh_go()
 
     def clear_base(self):
@@ -2292,13 +2323,27 @@ class Studio(Jobs, QMainWindow):
         self.image_actions()
         path = self.lastimg or self.preview
         if path:
-            self.canvas.setPixmap(
-                QPixmap(str(path)).scaled(
-                    self.canvas.size() - QSize(24, 24),
-                    Qt.KeepAspectRatio,
-                    Qt.SmoothTransformation,
-                )
+            ratio = self.canvas.devicePixelRatioF()  # Sharp on scaled displays too.
+            shown = self.picture(Path(path)).scaled(
+                (self.canvas.size() - QSize(24, 24)) * ratio,
+                Qt.KeepAspectRatio,
+                Qt.SmoothTransformation,
             )
+            shown.setDevicePixelRatio(ratio)
+            self.canvas.setPixmap(shown)
+
+    def picture(self, path):
+        """The image for the canvas, read once so that resizing the window is smooth."""
+        try:
+            stamp = str(path), path.stat().st_mtime_ns
+        except OSError:
+            return QPixmap()
+        if self.canvasPicture[0] != stamp:
+            image = QPixmap(str(path))
+            if max(image.width(), image.height()) > 4096:
+                image = image.scaled(4096, 4096, Qt.KeepAspectRatio, Qt.SmoothTransformation)
+            self.canvasPicture = stamp, image
+        return self.canvasPicture[1]
 
     def resizeEvent(self, e):
         super().resizeEvent(e)
@@ -2621,6 +2666,7 @@ class Studio(Jobs, QMainWindow):
             if (editing_image or (art and self.refs)) and self.krea()
             else None,
             refs=tuple(image for image, _ in self.refs) if art and self.krea() else (),
+            refFiles=[path for _, path in self.refs],
             extra=self.extras.snapshot(entry) if art else {},
         )
 
@@ -2656,6 +2702,7 @@ class Studio(Jobs, QMainWindow):
         self.docs, self.pictures = job["docs"], job["images"]
         self.source, self.loraFile = job["source"], job["lora"]
         self.refJob = job.get("refs", ())
+        self.refFiles = job.get("refFiles", [])
         self.extraJob = job["extra"]
         self.image_access.attached = self.pictures
         if job["tools"] or job.get("look"):
@@ -2879,6 +2926,10 @@ class Studio(Jobs, QMainWindow):
             raise ValueError(
                 tr("한국어 자동 번역을 끄거나 로컬 언어 모델을 추가하세요.")
             )
+        # The same words again need no language model, so the image model stays loaded.
+        asked = prompt, bool(entry.get("krea")), bool(editing), self.translateKey
+        if asked in self.translated:
+            return self.translated[asked]
         self.bus.event.emit("stage", tr("영문 프롬프트 작성"))
         self.boot(self.translateKey)
         self.check()
@@ -2898,9 +2949,11 @@ class Studio(Jobs, QMainWindow):
                 },
                 {"role": "user", "content": prompt},
             ],
-            max_tokens=180,
+            max_tokens=min(4096, max(400, 2 * len(prompt) + 200)),
             temperature=0.1,
             stream=False,
+            # Thinking would use up the room for the translation.
+            **thinking_fields(self.catalog, self.translateKey, "off", True),
         )
         started = time.monotonic()
         with self.post(payload, 300) as r:
@@ -2915,6 +2968,7 @@ class Studio(Jobs, QMainWindow):
         )
         if not prompt:
             raise ValueError(tr("영문 변환에 실패했습니다."))
+        self.translated[asked] = prompt
         return prompt
 
     def submit_flow(self, flow, prompt, start):
@@ -3055,8 +3109,13 @@ class Studio(Jobs, QMainWindow):
                             raise RuntimeError(tr("이미지를 만들지 못했습니다. 로그에서 원인을 확인하세요."))
                     size = [str(x) for x in wanted]
                 if not painted or not made:
+                    # An added Krea 2 model draws without the files that edits need.
+                    needs = [KREA_FILES["vision_path"], self.loraFile] if self.loraFile else []
+                    gone = [f for f in needs if not (ROOT / "Image/krea2" / f).is_file()]
                     raise RuntimeError(
-                        tr("이미지를 만들지 못했습니다. 로그에서 원인을 확인하세요.")
+                        tr("{0} · 파일이 더 필요합니다: {1}", "Krea 2", ", ".join(gone))
+                        if gone
+                        else tr("이미지를 만들지 못했습니다. 로그에서 원인을 확인하세요.")
                     )
                 self.usage.image(
                     self.imageEntry["name"], image_started, bool(self.source)
@@ -3069,17 +3128,14 @@ class Studio(Jobs, QMainWindow):
                     out.with_suffix(".model").write_text(
                         self.imageEntry["name"], "utf8"
                     )
-                    if self.source:
+                    if self.source or self.refJob:
+                        edit = {"lora": self.loraFile}
+                        if self.source:
+                            edit.update(source=self.source[1], strength=self.source[2])
+                        if self.refJob:
+                            edit["refs"] = list(self.refFiles)
                         out.with_suffix(".edit").write_text(
-                            json.dumps(
-                                {
-                                    "source": self.source[1],
-                                    "strength": self.source[2],
-                                    "lora": self.loraFile,
-                                },
-                                ensure_ascii=False,
-                            ),
-                            "utf8",
+                            json.dumps(edit, ensure_ascii=False), "utf8"
                         )
                     self.extras.describe(out, self.extraJob)
                 for picture, _ in made if self.extraJob["upscale"] else []:
@@ -3618,8 +3674,8 @@ class Studio(Jobs, QMainWindow):
             )
         if kind == "error":
             stopped = self.cancel.is_set()
-            if job and job.get("flow"):
-                self.refresh_gallery()  # The steps before this one are done.
+            if art:  # What was finished before it went wrong is kept.
+                self.refresh_gallery()
             if not art and self.image_action and not stopped:
                 self.reply = s
                 self.record(job)

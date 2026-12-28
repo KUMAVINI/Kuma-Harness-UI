@@ -165,13 +165,14 @@ with (
     assert x.mask is None and not x.loraBox.isHidden()
     assert pick.findData("soft") > 0 and pick.findData("pixel") < 0
 
-    # Enlarging the shown image keeps the original.
+    # Enlarging the shown image keeps the original and the one enlarged before.
     w.lastimg = original
     x.enlarge_shown()
     end = time.time() + 20
     while w.busy and time.time() < end:
         app.processEvents()
-    assert w.lastimg.stem.endswith("-x2") and original.is_file()
+    assert w.lastimg.name == original.stem + "-x2-1.png" and original.is_file()
+    assert original.with_name(original.stem + "-x2.png").is_file()
 
     def wait():
         end = time.time() + 20
