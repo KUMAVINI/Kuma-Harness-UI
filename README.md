@@ -36,7 +36,7 @@ Qwen4 Compact built this chair from one request. It was then lit and rendered se
 
 ## 1. Install
 
-1. Download the [latest source ZIP](https://github.com/KUMAVINI/Kuma-Harness/archive/refs/heads/main.zip), or use **Code → Download ZIP** on the repository page.
+1. Download the [latest source ZIP](https://github.com/KUMAVINI/Kuma-Harness-UI/archive/refs/heads/main.zip), or use **Code → Download ZIP** on the repository page.
 2. Extract the whole ZIP and open the folder that contains Install.cmd.
 3. Double-click **Install.cmd**. A window asks where to install: `%LOCALAPPDATA%\kuma-harness` by default, or use **Browse** to pick another drive. You don't need to install Python, but the first run needs an internet connection.
 4. When the window shows **Installed**, start **kuma-harness** from the desktop.
