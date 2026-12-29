@@ -103,11 +103,13 @@ def check_window(code):
         w.store.show()
         scan(w.store.dialog)
         w.store.dialog.close()
-        for show in (manage, settings_window):
-            QTimer.singleShot(200, close_modal)
-            show(w)
+        manage(w)
+        scan(w.store.dialog)
+        w.store.dialog.close()
+        QTimer.singleShot(200, close_modal)
+        settings_window(w)
 
-        # Every page of the settings, and changes that save themselves.
+        # Every page of the settings, and a language that waits for the save button.
         import monitor
         from PySide6.QtCore import QSettings
 
@@ -122,6 +124,8 @@ def check_window(code):
                 scan(d)
             assert not config.contains("language") and d.restart.isHidden()
             d.language.setCurrentIndex(d.language.findData(other))
+            assert not config.contains("language") and d.restart.isHidden()
+            d.saveButton.click()
             assert config.value("language") == other and not d.restart.isHidden()
             d.restart.click()
         assert w.restart and not d.isVisible() and not w.isVisible()

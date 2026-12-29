@@ -4,6 +4,7 @@ import json
 import os
 import tempfile
 from pathlib import Path
+from unittest.mock import patch
 
 os.environ["QT_QPA_PLATFORM"] = "offscreen"
 os.environ["KUMA_LANG"] = "ko"
@@ -158,6 +159,9 @@ with tempfile.TemporaryDirectory() as t:
     assert len(body["messages"]) == 1 + 20 + 1
     assert body["messages"][-1]["content"] == "NEW"
 
+    import monitor
+    from PySide6.QtCore import QSettings
+    from PySide6.QtWidgets import QMessageBox
     from settings_ui import SettingsWindow
 
     d = SettingsWindow(w, "memory")
@@ -167,23 +171,35 @@ with tempfile.TemporaryDirectory() as t:
     d.summary.setPlainText("CORRECTED")
     d.instructions.setPlainText("NEW RULE")
     d.budget.setCurrentIndex(d.budget.findData(8192))
+    # Nothing is kept until it is saved.
+    assert Memory(root).options["budget"] != 8192 and covered(w.history) == (4, "EARLIER")
+    assert d.saveButton.isEnabled()
+    d.saveButton.click()
     saved = json.loads((root / "chat-options.json").read_text("utf8"))
     assert saved["budget"] == 8192 and saved["reply"] == 2048
-    assert covered(w.history) == (4, "CORRECTED")
+    assert covered(w.history) == (4, "CORRECTED") and not d.saveButton.isEnabled()
     d.forget.click()
-    assert covered(w.history) == (0, "") and d.summaryBox.isHidden()
+    assert covered(w.history) == (4, "CORRECTED") and d.summaryBox.isHidden()
+    d.saveButton.click()
+    assert covered(w.history) == (0, "")
 
-    # Text still waiting to be saved is not lost when the window closes.
+    # Closing with changes asks first: cancel stays, save keeps them.
     d.instructions.setPlainText("LAST RULE")
-    d.reject()
-    assert Memory(root).options["instructions"] == "LAST RULE"
+    with patch.object(QMessageBox, "question", return_value=QMessageBox.Cancel) as ask:
+        d.reject()
+    assert ask.called and d.isVisible() and Memory(root).options["instructions"] == "NEW RULE"
+    with patch.object(QMessageBox, "question", return_value=QMessageBox.Save):
+        d.reject()
+    assert not d.isVisible() and Memory(root).options["instructions"] == "LAST RULE"
 
-    # Permissions and programs on the same window save at once too.
+    # Permissions and programs on the same window wait for the save button too.
     d = SettingsWindow(w, "files")
     d.show()
     box = d.tools.policies["create"]
     box.setCurrentIndex(box.findData("off"))
     d.tools.set_policy("create")
+    assert w.files_access.policy["create"] != "off"
+    d.saveButton.click()
     assert w.files_access.policy["create"] == "off"
     assert d.keys.count("tools") == 1 and d.toolTabs.count() == 3
     d.toolTabs.setCurrentIndex(2)
@@ -193,12 +209,27 @@ with tempfile.TemporaryDirectory() as t:
     width = d.width()
     d.tools.add_blender()
     app.processEvents()
-    assert len(w.hub.servers) == 1 and d.tools.pane.isVisible() and d.width() == width
+    assert len(d.tools.hub.servers) == 1 and not w.hub.servers
+    assert d.tools.pane.isVisible() and d.width() == width
     assert d.chatTools.isEnabled()
+    on = w.toolsBox.isChecked()
     d.chatTools.click()
-    assert w.toolsBox.isChecked() == d.chatTools.isChecked()
+    assert d.chatTools.isChecked() != on and w.toolsBox.isChecked() == on
     d.toolTabs.setCurrentIndex(1)
     assert d.tools.pictures.isVisible() and not d.tools.pane.isVisible()
-    d.reject()
+    with patch.object(QMessageBox, "question", return_value=QMessageBox.Discard):
+        d.reject()
+    assert not d.isVisible() and not w.hub.servers and w.toolsBox.isChecked() == on
+
+    # The switch for tools in chat follows once saved. The user's own preferences stay out of it.
+    prefs = QSettings(str(root / "prefs.ini"), QSettings.IniFormat)
+    with patch.object(monitor, "prefs", return_value=prefs):
+        d = SettingsWindow(w, "files")
+        d.show()
+        d.chatTools.click()
+        d.saveButton.click()
+        assert w.toolsBox.isChecked() == d.chatTools.isChecked() != on
+        d.reject()
+    assert not d.isVisible()
     w.close()
 print("memory OK")
