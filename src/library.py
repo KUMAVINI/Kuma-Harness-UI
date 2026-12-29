@@ -377,6 +377,7 @@ class Catalog:
         self.models = models
         self.scan()
         self.items = {}
+        self.away = {}  # Added models whose file is gone. Not listed, but kept in case it comes back.
         self.problem = ""
         self.contexts = {}  # Chosen for models that come with a run profile.
         try:
@@ -397,6 +398,23 @@ class Catalog:
                     self.items[entry["id"]] = entry
             if len(self.items) < len(entries):
                 self.set_aside(tr("모델 목록 일부를 읽지 못해"))
+        self.check_files()
+
+    @staticmethod
+    def gone(entry):
+        """Whether its file was deleted or moved. A drive that is not connected doesn't tell."""
+        path = Path(entry["path"])
+        return bool(path.anchor) and not path.is_file() and Path(path.anchor).exists()
+
+    def check_files(self):
+        """List only the added models whose file is there. Returns whether that changed."""
+        every = {**self.items, **self.away}
+        away = {k: e for k, e in every.items() if self.gone(e)}
+        if away.keys() == self.away.keys():
+            return False
+        self.items = {k: e for k, e in every.items() if k not in away}
+        self.away = away
+        return True
 
     def scan(self):
         """Find the models whose files are in their expected places."""
@@ -462,8 +480,10 @@ class Catalog:
 
     def save(self):
         tmp = self.path.with_suffix(".tmp")
+        taken = {x for e in self.items.values() for x in (e["name"], e["path"])}
+        self.away = {k: e for k, e in self.away.items() if not taken & {e["name"], e["path"]}}
         tmp.write_text(
-            json.dumps(list(self.items.values()), ensure_ascii=False, indent=2), "utf8"
+            json.dumps([*self.items.values(), *self.away.values()], ensure_ascii=False, indent=2), "utf8"
         )
         tmp.replace(self.path)
 
@@ -599,6 +619,25 @@ def in_use(w):
     return found
 
 
+def refresh_models(w):
+    """Look at the disk again, so that models deleted outside the app leave the lists."""
+    if w.busy or w.waiting:
+        return
+    catalog = w.catalog
+    before = {**catalog.base, **catalog.images}
+    listed = {e["name"] for e in catalog.items.values()}
+    catalog.scan()
+    changed = catalog.check_files()
+    if not changed and before == {**catalog.base, **catalog.images}:
+        return
+    if w.active in catalog.away:
+        w.release()
+    catalog.fill(w)
+    lost = (listed | set(before)) - {e["name"] for e in catalog.items.values()} - {*catalog.base, *catalog.images}
+    if lost:
+        w.status.setText(tr("파일이 없어진 모델을 목록에서 뺐습니다 · {0}", ", ".join(sorted(lost))))
+
+
 def manage(w):
     w.store.show(0)
 
@@ -638,7 +677,7 @@ def library_panel(w, dlg):
             size = sum(f["size"] for f in MODELS.get(listed, {}).get("files", ()))
         about = MODELS[listed]["about"] if listed in MODELS else tr("직접 추가한 모델")
         if entry and entry["kind"] == "basalt":
-            about = "BASALT · CUDA" + (" · Vision" if entry.get("vision") else "")
+            about = basalt_engine.engine_name(catalog.root, entry) + " · CUDA" + (" · Vision" if entry.get("vision") else "")
             size = entry.get("bytes", size)
         if entry and entry["kind"] == "gguf":
             backend, cache = gguf_options(catalog.root, entry)
@@ -787,6 +826,8 @@ def library_panel(w, dlg):
         )
         if not path:
             return
+        refresh_models(w)
+        reload_items()
         try:
             e = inspect_model(Path(path), catalog.root)
             if e["kind"] == "video":
@@ -808,7 +849,7 @@ def library_panel(w, dlg):
             layout.addRow(tr("표시 이름"), name)
             engine = {
                 "gguf": "llama.cpp",
-                "basalt": "BASALT · CUDA" + (" · Vision" if e.get("vision") else ""),
+                "basalt": basalt_engine.engine_name(catalog.root, e) + " · CUDA" + (" · Vision" if e.get("vision") else ""),
                 "image": "Qwen-Image 2.1 · Vulkan"
                 if e.get("qwen")
                 else "Krea 2 · Vulkan"

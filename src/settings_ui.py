@@ -1,5 +1,6 @@
 """One settings window. Apply only explicitly saved changes."""
 
+from html import escape
 from pathlib import Path
 
 import psutil
@@ -26,11 +27,12 @@ from PySide6.QtWidgets import (
     QWidget,
 )
 
+import basalt_engine
 import monitor
 import storage
 from interface import Combo, Switch, btn, frame, label, icon
 from lang import CODE, LANGUAGES, tr
-from library import CONTEXTS, LONG, CACHE_TYPES, cuda_available, found_loras, gguf_options, lora_args
+from library import CONTEXTS, LONG, CACHE_TYPES, cuda_available, found_loras, gguf_options, lora_args, refresh_models
 from mcp_ui import McpDialog
 from memory import (
     AUTO,
@@ -522,7 +524,8 @@ class SettingsWindow(QDialog):
             own = self.own_model(key)
             backend, cache = gguf_options(root, catalog.items[key]) if own else (None, None)
             self.modelDraft[key] = dict(context=context_size(catalog, key), backend=backend, kv_cache=cache,
-                                       basalt_kv=catalog.items.get(key, {}).get("basalt_kv", ""))
+                                       basalt_kv=catalog.items.get(key, {}).get("basalt_kv", ""),
+                                       basalt_engine=catalog.items.get(key, {}).get("basalt_engine", ""))
         self.memModel.setCurrentIndex(max(0, self.memModel.findData(self.key)))
         self.memModel.setEnabled(bool(self.modelDraft))
         self.context = self.choice()
@@ -546,9 +549,15 @@ class SettingsWindow(QDialog):
         self.ggufCard = self.card(v,
             (tr("실행 엔진"), tr("저장하면 다음 답변부터 이 모델에 적용됩니다."), self.backend),
             (tr("KV 캐시"), tr("FP8과 INT8은 FP16보다 캐시 메모리를 적게 씁니다. INT4는 절반을 더 줄여 그래픽카드에 모델을 더 올리지만, 긴 글에서 앞 내용을 조금 덜 정확히 기억할 수 있습니다. 오류가 나면 FP16을 선택하세요."), self.kv_cache)).parentWidget()
-        self.basaltCache = self.choice((tr("자동"), ""), ("FP8", "fp8"), ("FP16", "fp16"))
+        self.basaltCache = self.choice()
+        engines = basalt_engine.engines(root)
+        self.basaltEngine = self.choice(
+            (" · ".join([tr("자동")] + [basalt_engine.title(x) for x in engines[:1]]), ""),
+            *((basalt_engine.title(x), x.name) for x in engines))
+        self.engineNow = label("")
+        self.engineNow.setTextFormat(Qt.RichText)
         self.basaltCard = self.card(v,
-            (tr("실행 엔진"), "BASALT · CUDA", label("BASALT")),
+            (tr("실행 엔진"), self.engineNow, self.basaltEngine),
             (tr("KV 캐시"), tr("저장하면 다음 답변부터 이 모델에 적용됩니다."), self.basaltCache),
         ).parentWidget()
         self.strataCard = self.card(v, (tr("실행 엔진"), tr("이 모델은 Strata 프로필로 실행됩니다. CUDA와 Vulkan 선택은 llama.cpp용 GGUF 모델에서만 가능합니다."), label("Strata · CUDA"))).parentWidget()
@@ -558,7 +567,7 @@ class SettingsWindow(QDialog):
         v.addWidget(note)
         self.show_model()
         self.memModel.currentIndexChanged.connect(self.show_model)
-        for control in (self.context, self.backend, self.kv_cache, self.basaltCache):
+        for control in (self.context, self.backend, self.kv_cache, self.basaltCache, self.basaltEngine):
             control.currentIndexChanged.connect(self.change_model)
 
     def memory(self, v):
@@ -627,7 +636,7 @@ class SettingsWindow(QDialog):
             # Less than 8K leaves the large models no room for tools.
             sizes = [x for x in CONTEXTS if x <= most and (own or x >= 8192)]
             sizes = sorted({*sizes, LONG.get(key, 0), draft["context"]} - {0})
-        controls = (self.context, self.backend, self.kv_cache, self.basaltCache)
+        controls = (self.context, self.backend, self.kv_cache, self.basaltCache, self.basaltEngine)
         for control in controls:
             control.blockSignals(True)
         self.context.clear()
@@ -638,13 +647,21 @@ class SettingsWindow(QDialog):
             if own:
                 self.backend.setCurrentIndex(self.backend.findData(draft["backend"]))
                 self.kv_cache.setCurrentIndex(self.kv_cache.findData(draft["kv_cache"]))
+        # Only the formats this pack can run with, the automatic one named.
+        formats = basalt_engine.KV.get(self.w.catalog.items.get(key, {}).get("arch", ""), ())
+        self.basaltCache.clear()
+        self.basaltCache.addItem(" · ".join([tr("자동")] + [x.upper() for x in formats[:1]]), "")
+        for x in formats:
+            self.basaltCache.addItem(x.upper(), x)
         self.basaltCache.setCurrentIndex(max(0, self.basaltCache.findData(draft["basalt_kv"] if draft else "")))
+        self.basaltEngine.setCurrentIndex(max(0, self.basaltEngine.findData(draft["basalt_engine"] if draft else "")))
         for control in controls:
             control.blockSignals(False)
         self.context.setEnabled(bool(draft))
         self.ggufCard.setVisible(own)
         basalt = self.w.catalog.items.get(key, {}).get("kind") == "basalt"
         self.basaltCard.setVisible(basalt)
+        self.show_engine()
         self.strataCard.setVisible(bool(draft) and not own and not basalt)
         self.loraBox.setVisible(key in self.loraDraft)
         if key in self.loraDraft:
@@ -660,8 +677,20 @@ class SettingsWindow(QDialog):
             backend=self.backend.currentData() if own else None,
             kv_cache=self.kv_cache.currentData() if own else None,
             basalt_kv=self.basaltCache.currentData(),
+            basalt_engine=self.basaltEngine.currentData(),
         )
+        self.show_engine()
         self.changed()
+
+    def show_engine(self):
+        """Which engine this model runs on now, or will run on at its next start."""
+        w, key = self.w, self.memModel.currentData()
+        running = w.server is not None and w.server.poll() is None and w.active == key
+        name = getattr(w, "engineName", "") if running else ""
+        entry = dict(basalt_engine=self.basaltEngine.currentData() or "")
+        words = tr("지금 실행 중: {0}") if name else tr("다음에 실행할 엔진: {0}")
+        name = f"<b>{escape(name or basalt_engine.engine_name(w.catalog.root, entry))}</b>"
+        self.engineNow.setText(words.replace("{0}", name) + "<br>" + tr("자동은 Kimberlite가 설치되어 있으면 먼저 씁니다."))
 
     def load_chat(self, values):
         for box, key in (
@@ -728,8 +757,8 @@ class SettingsWindow(QDialog):
                 sizes[key] = now["context"]
             if now["backend"] is not None and (now["backend"], now["kv_cache"]) != (old["backend"], old["kv_cache"]):
                 updates[key] = dict(w.catalog.items[key], backend=now["backend"], kv_cache=now["kv_cache"])
-            if w.catalog.items.get(key, {}).get("kind") == "basalt" and now["basalt_kv"] != old["basalt_kv"]:
-                updates[key] = dict(w.catalog.items[key], basalt_kv=now["basalt_kv"])
+            if w.catalog.items.get(key, {}).get("kind") == "basalt" and any(now[x] != old[x] for x in ("basalt_kv", "basalt_engine")):
+                updates[key] = dict(w.catalog.items[key], basalt_kv=now["basalt_kv"], basalt_engine=now["basalt_engine"])
         if "loras" in delta:
             for key, (path, scale) in values["loras"].items():
                 if self.baseline["loras"][key] == (path, scale):
@@ -1004,6 +1033,7 @@ class SettingsWindow(QDialog):
 
 
 def settings_window(w, page="general"):
+    refresh_models(w)
     window = SettingsWindow(w, page)
     w.configuring = True
     try:

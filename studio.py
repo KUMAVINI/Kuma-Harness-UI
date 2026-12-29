@@ -348,7 +348,7 @@ class Bus(QObject):
 
 from history_ui import summary, Chats, HistoryDialog, read_json, rename_chat, write_json
 from vision import parts, visual_profile, read_image
-from library import gemma_projector, supports_vision, ANIMA_SHARED, KREA, KREA_FILES, Catalog, manage
+from library import gemma_projector, supports_vision, ANIMA_SHARED, KREA, KREA_FILES, Catalog, manage, refresh_models
 from memory import (
     Memory,
     context_size,
@@ -581,7 +581,7 @@ class Studio(Jobs, QMainWindow):
         self.unload.setVisible(running and page!=2)
         if self.busy or video:self.viewResult.hide()
         self.localState.setText(tr("영상 생성 중") if video else tr("작업 중") if self.busy else
-            tr("모델 실행 중") if running and self.active else
+            " · ".join(x for x in (tr("모델 실행 중"), getattr(self, "engineName", "")) if x) if running and self.active else
             tr("실행 준비됨") if (self.model.currentData(), self.artModel.currentData(), not self.store.missing(self.videos.model.currentText()) if page==2 else False, bool(self.artModel.currentData() or self.model.currentData()))[page] else tr("모델 필요"))
         if self.store.dialog and self.store.dialog.isVisible():self.store.dialog.refresh()
 
@@ -2592,6 +2592,10 @@ class Studio(Jobs, QMainWindow):
                 self.status.setText(str(e))
                 return
         entry = self.artModel.currentData()
+        chosen = entry if art else self.catalog.items.get(self.model.currentData())
+        if chosen and chosen.get("path") and self.catalog.gone(chosen):
+            refresh_models(self)
+            entry = self.artModel.currentData()
         if (art and not entry) or (not art and not self.model.currentData()):
             box=self.artModel if art else self.model
             if box.count():
@@ -2744,8 +2748,9 @@ class Studio(Jobs, QMainWindow):
         from library import gguf_options
         entry = self.catalog.items.get(key, {})
         options = gguf_options(self.catalog.root, entry)
+        from basalt_engine import title
         if entry.get("kind") == "basalt":
-            options = ("basalt", entry.get("basalt_kv", ""))
+            options = ("basalt", entry.get("basalt_kv", ""), entry.get("basalt_engine", ""))
         if options and entry.get("llm_lora"):
             options += (entry["llm_lora"], entry.get("llm_lora_scale", 1.0))
         size = context_size(self.catalog, key)
@@ -2802,6 +2807,7 @@ class Studio(Jobs, QMainWindow):
                 self.active = key
                 self.startedContext = size
                 self.startedOptions = options
+                self.engineName = title(Path(cwd)) if entry.get("kind") == "basalt" else ""
                 self.has_vision = vision
                 return
             time.sleep(1)

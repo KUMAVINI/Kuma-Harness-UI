@@ -29,7 +29,7 @@ from PySide6.QtWidgets import (
 
 from interface import btn, frame, label
 from lang import tr
-from library import in_use,inspect_model,library_panel
+from library import in_use,inspect_model,library_panel,refresh_models
 from removal import erase, started
 import strata_setup
 
@@ -912,6 +912,7 @@ class Store(QObject):
             self.dialog.refresh()
 
     def show(self,tab=None):
+        refresh_models(self.w)
         if not self.dialog:
             self.dialog = StoreDialog(self)
         if tab is None:
