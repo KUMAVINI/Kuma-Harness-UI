@@ -38,7 +38,7 @@ Windows에서 로컬 언어 모델로 대화하고 코드를 고치며, 이미�
 
 ## 1. 설치하기
 
-1. [최신 소스 ZIP 다운로드](https://github.com/KUMAVINI/Kuma-Harness/archive/refs/heads/main.zip)를 누릅니다. 저장소의 **Code → Download ZIP**으로 받아도 됩니다.
+1. [최신 소스 ZIP 다운로드](https://github.com/KUMAVINI/Kuma-Harness-UI/archive/refs/heads/main.zip)를 누릅니다. 저장소의 **Code → Download ZIP**으로 받아도 됩니다.
 2. ZIP을 **모두 압축 풀기**로 해제하고 Install.cmd가 있는 폴더를 엽니다.
 3. **Install.cmd**를 두 번 클릭합니다. 설치할 폴더를 고르는 창이 뜹니다. 기본은 `%LOCALAPPDATA%\kuma-harness`이고, **찾아보기**로 다른 드라이브를 골라도 됩니다. Python을 따로 설치할 필요는 없습니다. 처음에는 인터넷이 필요합니다.
 4. 창에 **Installed**가 보이면 바탕화면에서 **kuma-harness**를 실행합니다.

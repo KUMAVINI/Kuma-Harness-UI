@@ -11,8 +11,8 @@ from PySide6.QtGui import QDesktopServices
 from lang import tr
 
 VERSION = "1.3"  # Raise it before each release.
-PAGE = "https://github.com/KUMAVINI/Kuma-Harness/releases"
-LATEST = "https://api.github.com/repos/KUMAVINI/Kuma-Harness/releases/latest"
+PAGE = "https://github.com/KUMAVINI/Kuma-Harness-UI/releases"
+LATEST = "https://api.github.com/repos/KUMAVINI/Kuma-Harness-UI/releases/latest"
 DAY = 86400
 
 
