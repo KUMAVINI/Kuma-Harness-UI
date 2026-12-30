@@ -1,7 +1,8 @@
 param(
     [string]$Destination,
     [switch]$NoShortcut,
-    [switch]$Quiet  # No window: install where it was installed before, or the default folder.
+    [switch]$Quiet,  # No window: install where it was installed before, or the default folder.
+    [switch]$Update  # From the app: libraries and engines that did not change are left alone.
 )
 $ErrorActionPreference = 'Stop'
 if (-not [Environment]::Is64BitOperatingSystem) { throw 'Windows x64 is required.' }
@@ -39,7 +40,12 @@ New-Item -ItemType Directory -Force -Path $app | Out-Null
 Set-Content -LiteralPath $marker -Value 'kuma-harness' -Encoding ascii
 $cache = Join-Path $dest 'cache'
 New-Item -ItemType Directory -Force -Path $cache | Out-Null
-foreach ($pkg in (Get-Content -LiteralPath (Join-Path $PSScriptRoot 'downloads.json') -Raw | ConvertFrom-Json)) {
+$packages = Get-Content -LiteralPath (Join-Path $PSScriptRoot 'downloads.json') -Raw | ConvertFrom-Json
+$installed = Join-Path $cache 'installed.txt'
+$have = if ($Update -and (Test-Path -LiteralPath $installed)) { Get-Content -LiteralPath $installed }
+$new = @($packages | Where-Object { $have -notcontains $_.sha256 })
+# Everything is downloaded before the first file is replaced, so a lost connection changes nothing.
+foreach ($pkg in $new) {
     $archive = Join-Path $cache ($pkg.sha256 + '.zip')
     Write-Host ('Preparing ' + [IO.Path]::GetFileName($pkg.url))
     if (!(Test-Path $archive) -or (Get-FileHash -LiteralPath $archive).Hash -ne $pkg.sha256) {
@@ -47,6 +53,11 @@ foreach ($pkg in (Get-Content -LiteralPath (Join-Path $PSScriptRoot 'downloads.j
         if ($LASTEXITCODE -ne 0) { throw 'Download failed. Rerun Install.cmd to retry.' }
     }
     if ((Get-FileHash -LiteralPath $archive).Hash -ne $pkg.sha256) { throw 'SHA-256 mismatch. Installation stopped.' }
+}
+if ($new -and (Test-Path -LiteralPath $installed)) { Remove-Item -LiteralPath $installed -Force }
+foreach ($pkg in $new) {
+    $archive = Join-Path $cache ($pkg.sha256 + '.zip')
+    Write-Host ('Installing ' + [IO.Path]::GetFileName($pkg.url))
     $target = Join-Path $dest $pkg.dest
     New-Item -ItemType Directory -Force -Path $target | Out-Null
     if ($pkg.file) {
@@ -58,6 +69,7 @@ foreach ($pkg in (Get-Content -LiteralPath (Join-Path $PSScriptRoot 'downloads.j
     }
     if ($LASTEXITCODE -ne 0) { throw 'Extraction failed.' }
 }
+$packages | ForEach-Object { $_.sha256 } | Set-Content -LiteralPath $installed -Encoding ascii
 @('python314.zip','.','Lib\site-packages','..\Harness','import site') | Set-Content -LiteralPath (Join-Path $dest 'python\python314._pth') -Encoding ascii
 $source = Split-Path -Parent $PSScriptRoot
 # Versions before the src folder kept these next to studio.py.

@@ -405,12 +405,12 @@ On a PC with an RTX 5070 12 GB and 32 GB of RAM, Compact answered about one plai
 
 ## Updates, personal data and removal
 
-To update, close the app and run Install.cmd from a new ZIP: the last install folder is already chosen, so press Install. Back up your own files separately. If you also run the app from source, a separate installation may replace the desktop shortcut of the same name.
+When a new version is out, a **New version** button appears at the bottom left. Press it to see what changed, then press **Update**: the app downloads the ZIP, checks it against the SHA-256 that GitHub lists, closes, installs and opens again. Only libraries and engines that changed are downloaded, and if the update fails the previous code is put back. It does not start while an answer, picture or video is being made. Versions up to 1.3 do not have this button, and you can always update by hand: close the app and run Install.cmd from a new ZIP. The last install folder is already chosen, so press Install. A copy run from source opens the download page instead. Back up your own files separately. If you also run the app from source, a separate installation may replace the desktop shortcut of the same name.
 
 - The Harness folder stores chats (session.json, chats), model paths (models.json) and logs as plain text. Outputs stores images, prompts and file backups. Check their contents before sharing them.
 - The model server listens on 127.0.0.1:8080. Other programs on the same PC can access it.
 - To remove the app, close it, save any results, backups and models you need, then delete the installation folder and shortcut. The language, startup model and refresh interval may remain in your user settings.
-- When it starts, the app checks GitHub once a day for a new version and nothing else. It never installs by itself. Turn it off in **Settings → General → New version notice**.
+- The app checks GitHub once a day for a new version and nothing else. It downloads and installs only when you press **Update**. Turn it off in **Settings → General → New version notice**.
 - Errors and sudden exits are written to Harness/crash.log and sent nowhere. Open or copy the log in **Settings → This PC → Error log**.
 
 ## Troubleshooting

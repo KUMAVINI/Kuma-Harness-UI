@@ -8144,9 +8144,45 @@
   "en": "Couldn't check. Check your internet connection.",
   "zh": "无法检查。请确认网络连接。"
  },
- "새 버전 {0}이 나왔습니다. 왼쪽 아래 버튼으로 받는 페이지를 엽니다.": {
-  "en": "Version {0} is out. The button at the bottom left opens the download page.",
-  "zh": "新版本 {0} 已发布。点击左下方按钮打开下载页面。"
+ "새 버전 {0}이 나왔습니다. 왼쪽 아래 버튼을 누르세요.": {
+  "en": "Version {0} is out. Press the button at the bottom left.",
+  "zh": "新版本 {0} 已发布。请点击左下方的按钮。"
+ },
+ "지금 버전 {0} · 누르면 바뀐 점을 보고 업데이트합니다.": {
+  "en": "This is version {0} · Click to see what changed and update.",
+  "zh": "当前版本 {0} · 点击查看更新内容并更新。"
+ },
+ "이 버전은 앱에서 설치할 수 없습니다. 받는 페이지에서 ZIP을 받아 주세요.": {
+  "en": "The app cannot install this version. Get the ZIP from the download page.",
+  "zh": "应用无法安装此版本。请从下载页面获取 ZIP。"
+ },
+ "업데이트했습니다 · 지금 버전 {0}": {
+  "en": "Updated · This is version {0}",
+  "zh": "已更新 · 当前版本 {0}"
+ },
+ "업데이트": {
+  "en": "Update",
+  "zh": "更新"
+ },
+ "받는 페이지": {
+  "en": "Download page",
+  "zh": "下载页面"
+ },
+ "지금 버전 {0}": {
+  "en": "This version: {0}",
+  "zh": "当前版本 {0}"
+ },
+ "받는 중… {0}%": {
+  "en": "Downloading… {0}%",
+  "zh": "正在下载… {0}%"
+ },
+ "대화, 모델, 설정은 그대로 둡니다. 앱이 닫혔다가 업데이트가 끝나면 다시 켜집니다.": {
+  "en": "Chats, models and settings stay as they are. The app closes and opens again when the update is done.",
+  "zh": "对话、模型和设置保持不变。应用会关闭，更新完成后重新打开。"
+ },
+ "지금은 업데이트할 수 없습니다. 끝난 뒤 다시 누르세요.": {
+  "en": "It cannot update right now. Try again when this is done.",
+  "zh": "现在无法更新。请在完成后重试。"
  },
  "지금 버전 {0}이 최신입니다.": {
   "en": "This version, {0}, is the latest.",
@@ -9087,5 +9123,9 @@
  "파일이 없어진 모델을 목록에서 뺐습니다 · {0}": {
   "en": "Models whose file is gone were taken off the list · {0}",
   "zh": "已从列表中移除文件不存在的模型 · {0}"
+ },
+ "지워진 이미지를 목록에서 뺐습니다.": {
+  "en": "Deleted images were taken off the list.",
+  "zh": "已从列表中移除被删除的图片。"
  }
 }

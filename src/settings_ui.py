@@ -344,7 +344,7 @@ class SettingsWindow(QDialog):
             self.updateNow.setEnabled(True)
             self.updateNote.setText(
                 tr("확인하지 못했습니다. 인터넷 연결을 확인하세요.") if error
-                else tr("새 버전 {0}이 나왔습니다. 왼쪽 아래 버튼으로 받는 페이지를 엽니다.", tag) if updates.newer(tag)
+                else tr("새 버전 {0}이 나왔습니다. 왼쪽 아래 버튼을 누르세요.", tag) if updates.newer(tag)
                 else tr("지금 버전 {0}이 최신입니다.", updates.VERSION)
             )
 

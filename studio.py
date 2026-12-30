@@ -7,6 +7,7 @@ import re
 from PySide6.QtCore import QSize
 from PySide6.QtGui import QTextCharFormat, QTextDocument, QImage
 from PySide6.QtCore import (
+    QEvent,
     QFile,
     QItemSelectionModel,
     QSize,
@@ -429,6 +430,7 @@ class Studio(Jobs, QMainWindow):
         self.preview = None
         self.canvasPicture = None, QPixmap()  # The file on the canvas, read once.
         self.thumbs = {}  # Small pictures of the recent list, by file and time.
+        self.marked = ""  # The image in view when the recent list was last marked.
         self.thumbTimer = QTimer(self)
         self.thumbTimer.timeout.connect(self.draw_thumbs)
         self.translated = {}  # Image prompts already put into English.
@@ -657,6 +659,7 @@ class Studio(Jobs, QMainWindow):
         self.refresh_edit_actions()
         if i == 1 and not self.lastimg and self.gallery.count():
             self.preview = Path(self.gallery.item(0).data(Qt.UserRole))
+            self.mark_shown()
 
         self.suggest_text()
         self.refresh_workspace()
@@ -1700,14 +1703,14 @@ class Studio(Jobs, QMainWindow):
         dialog.deleteLater()
 
     def refresh_gallery(self):
-        from image_picker import recent_images
+        from image_picker import recent_images, square
 
-        shown = str(self.lastimg or self.preview or "")
+        bar = self.gallery.verticalScrollBar()
+        at = bar.value()
         self.gallery.blockSignals(True)
         self.gallery.clear()
         drawn, self.thumbs = self.thumbs, {}
-        blank = QPixmap(55, 55)
-        blank.fill(Qt.transparent)
+        blank = square(QPixmap(), 55)
         for f in recent_images(self, 40):
             made = f.stat()
             stamp = f"{f}|{made.st_mtime_ns}"
@@ -1734,20 +1737,42 @@ class Studio(Jobs, QMainWindow):
             bin_button.setAccessibleName(tr("이미지 삭제"))
             r.addWidget(bin_button)
             self.gallery.setItemWidget(item, line)
-            if str(f) == shown or self.gallery.count() == 1:
-                self.gallery.setCurrentItem(item)
         self.gallery.blockSignals(False)
+        self.gallery.doItemsLayout()
+        bar.setValue(at)
+        self.mark_shown()
         self.thumbTimer.start(0)
+
+    def mark_shown(self):
+        """Mark the image in view in the recent list, or none when it is not there."""
+        shown = str(self.lastimg or self.preview or "")
+        rows = range(self.gallery.count())
+        found = next((i for i in rows if self.gallery.item(i).data(Qt.UserRole) == shown), -1)
+        bar = self.gallery.verticalScrollBar()
+        at = bar.value()
+        self.gallery.blockSignals(True)
+        # Without a current row, Qt would open the first image when the list gets the focus.
+        self.gallery.setCurrentRow(
+            max(found, 0),
+            QItemSelectionModel.ClearAndSelect if found >= 0 else QItemSelectionModel.Clear,
+        )
+        self.gallery.blockSignals(False)
+        bar.setValue(at)  # Where the user was, unless another image came into view.
+        if found >= 0 and shown != self.marked:
+            self.gallery.scrollToItem(self.gallery.item(found))
+        self.marked = shown
 
     def draw_thumbs(self):
         """The pictures of the recent list, one per turn, so the window never waits."""
-        from image_picker import thumb
+        from image_picker import own_colours, square, thumb
 
+        ratio = QApplication.instance().devicePixelRatio()  # Of the sharpest screen.
         for i in range(self.gallery.count()):
             item = self.gallery.item(i)
             stamp = item.data(Qt.UserRole + 1)
             if stamp not in self.thumbs:
-                self.thumbs[stamp] = QIcon(thumb(item.data(Qt.UserRole), 55))
+                picture = thumb(item.data(Qt.UserRole), round(55 * ratio))
+                self.thumbs[stamp] = own_colours(square(picture, 55, ratio))
                 item.setIcon(self.thumbs[stamp])
                 return
         self.thumbTimer.stop()
@@ -1755,16 +1780,56 @@ class Studio(Jobs, QMainWindow):
     def view_image(self, item, _=None):
         """Show a past image without touching the prompt or settings."""
         if item:
-            self.lastimg = Path(item.data(Qt.UserRole))
+            path = Path(item.data(Qt.UserRole))
+            if not path.is_file():  # The list can't be rebuilt while it reports a click.
+                QTimer.singleShot(0, self, self.drop_missing)
+                return
+            self.lastimg = path
+            self.marked = str(path)
             self.showpic()
             self.status.setText(
                 tr("보기만 합니다. 작성 중인 설명과 설정은 그대로입니다.")
             )
 
+    def click_image(self, item):
+        """A click on the row that is current already is not a change, but another image may be in view."""
+        if Path(item.data(Qt.UserRole)) != (self.lastimg or self.preview):
+            self.view_image(item)
+
     def delete_selected_image(self):
-        item = self.gallery.currentItem()
-        if item:
+        for item in self.gallery.selectedItems():
             self.delete_image(Path(item.data(Qt.UserRole)))
+
+    def drop_missing(self):
+        """Images deleted outside the app leave the recent list, and the view."""
+        names = [
+            self.gallery.item(i).data(Qt.UserRole) for i in range(self.gallery.count())
+        ]
+        left = [x for x in names if Path(x).is_file()]
+        shown = self.lastimg or self.preview
+        lost = bool(shown) and not Path(shown).is_file()
+        if len(left) == len(names) and not lost:
+            return
+        if lost:  # Show the neighbour that takes its place.
+            at = names.index(str(shown)) if str(shown) in names else 0
+            at = sum(x in left for x in names[:at])
+            self.preview = None
+            self.lastimg = Path(left[min(at, len(left) - 1)]) if left else None
+        self.refresh_gallery()
+        if self.lastimg or self.preview:
+            self.showpic()
+        else:
+            self.canvas.clear()
+            self.canvas.setText(tr("이미지 미리보기"))
+        self.image_actions()
+        self.status.setText(tr("지워진 이미지를 목록에서 뺐습니다."))
+
+    def changeEvent(self, e):
+        super().changeEvent(e)
+        # Back from Explorer, for example.
+        if e.type() == QEvent.ActivationChange and self.isActiveWindow():
+            if hasattr(self, "book") and self.pages.currentIndex() == 1:
+                QTimer.singleShot(0, self, self.drop_missing)
 
     def delete_image(self, f):
         """Send an image and its saved settings to the Windows Recycle Bin."""
@@ -1784,25 +1849,14 @@ class Studio(Jobs, QMainWindow):
             extra = f.with_suffix(suffix)
             if extra.exists():
                 QFile(str(extra)).moveToTrash()
-        if f in (self.lastimg, self.preview):
-            # Show the neighbour that takes this image's place.
-            at = names.index(str(f))
-            names.remove(str(f))
-            self.preview = None
-            self.lastimg = Path(names[min(at, len(names) - 1)]) if names else None
-        self.refresh_gallery()
-        self.image_actions()
-        if self.lastimg or self.preview:
-            self.showpic()
-        else:
-            self.canvas.clear()
-            self.canvas.setText(tr("이미지 미리보기"))
-        self.image_actions()
+        self.drop_missing()
         self.status.setText(tr("이미지를 Windows 휴지통으로 옮겼습니다."))
 
     def load_settings(self):
-        item = self.gallery.currentItem()
-        if item:
+        path = self.lastimg or self.preview
+        if path:  # Of the image in view, also when it is too old for the list.
+            item = QListWidgetItem()
+            item.setData(Qt.UserRole, str(path))
             self.reuse(item)
         else:
             self.status.setText(tr("최근 이미지에서 먼저 선택하세요."))
@@ -1825,6 +1879,7 @@ class Studio(Jobs, QMainWindow):
             if self.artModel.findText(name) < 0:
                 self.lastimg = f
                 self.showpic()
+                self.mark_shown()
                 self.status.setText(tr("이 이미지의 모델이 등록되어 있지 않습니다."))
                 return
             self.artModel.setCurrentText(name)
@@ -1835,6 +1890,7 @@ class Studio(Jobs, QMainWindow):
             self.prefill(prompt)
             self.lastimg = f
             self.showpic()
+            self.mark_shown()
             extra = self.extras.restore(f)
             message = extra or tr(
                 "생성 설정을 불러왔습니다. 변형하려면 시드를 무작위로 바꾸세요."
@@ -3808,36 +3864,41 @@ class Studio(Jobs, QMainWindow):
         if talk is self.talk:
             self.render_chat(keep=True)
 
+    def closing_reasons(self):
+        """What would be lost or cut off by closing now."""
+        reasons = []
+        if self.videos.process is not None:
+            reasons.append(tr("종료하면 생성 중인 영상이 사라집니다."))
+        if self.busy:
+            reasons.append(
+                tr("이미지를 만들고 있습니다.")
+                if self.pending[4]
+                else tr(
+                    "답변을 작성하고 있습니다. 지금까지 받은 부분은 저장됩니다."
+                )
+            )
+        if self.waiting:
+            reasons.append(
+                tr(
+                    "차례를 기다리는 요청이 {0}개 있습니다. 닫으면 사라집니다.",
+                    len(self.waiting),
+                )
+            )
+        if self.store.current:
+            reasons.append(
+                tr(
+                    "모델을 받고 있습니다. 받은 부분은 남기고 다음에 이어서 받습니다."
+                )
+            )
+        if self.patch:
+            reasons.append(
+                tr("적용하지 않은 수정안이 있습니다. 닫으면 사라집니다.")
+            )
+        return reasons
+
     def closeEvent(self, e):
         if not self.closing:
-            reasons = []
-            if self.videos.process is not None:
-                reasons.append(tr("종료하면 생성 중인 영상이 사라집니다."))
-            if self.busy:
-                reasons.append(
-                    tr("이미지를 만들고 있습니다.")
-                    if self.pending[4]
-                    else tr(
-                        "답변을 작성하고 있습니다. 지금까지 받은 부분은 저장됩니다."
-                    )
-                )
-            if self.waiting:
-                reasons.append(
-                    tr(
-                        "차례를 기다리는 요청이 {0}개 있습니다. 닫으면 사라집니다.",
-                        len(self.waiting),
-                    )
-                )
-            if self.store.current:
-                reasons.append(
-                    tr(
-                        "모델을 받고 있습니다. 받은 부분은 남기고 다음에 이어서 받습니다."
-                    )
-                )
-            if self.patch:
-                reasons.append(
-                    tr("적용하지 않은 수정안이 있습니다. 닫으면 사라집니다.")
-                )
+            reasons = self.closing_reasons()
             if (
                 reasons
                 and QMessageBox.question(
@@ -3859,6 +3920,7 @@ class Studio(Jobs, QMainWindow):
                     return
             editor = getattr(self.videos, "editor", None)
             if editor and not editor.close():
+                self.restart = False
                 e.ignore()
                 return
             self.closing = True
@@ -3965,6 +4027,8 @@ if __name__ == "__main__":
     crashes.end()
     listener.close()
     lockfile.unlock()
-    if win.restart:
+    if isinstance(win.restart, list):  # Installs the update, then starts the app again.
+        sp.Popen(win.restart, creationflags=sp.CREATE_NO_WINDOW)
+    elif win.restart:
         sp.Popen([sys.executable, *sys.orig_argv[1:]])
     sys.exit(code)

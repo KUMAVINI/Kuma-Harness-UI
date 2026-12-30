@@ -6,7 +6,7 @@ from itertools import islice
 from pathlib import Path
 
 from PySide6.QtCore import QSize, Qt
-from PySide6.QtGui import QIcon, QImageReader, QPixmap
+from PySide6.QtGui import QIcon, QImageReader, QPainter, QPixmap
 from PySide6.QtWidgets import (
     QDialog,
     QFileDialog,
@@ -47,6 +47,26 @@ def thumb(path, size=SIZE):
     return QPixmap.fromImage(img) if not img.isNull() else QPixmap()
 
 
+def own_colours(picture):
+    """An icon that is not tinted when its row is chosen."""
+    shown = QIcon(picture)
+    shown.addPixmap(picture, QIcon.Selected)
+    return shown
+
+
+def square(picture, size, ratio=1.0):
+    """The picture in the middle of a square, so that a list of them lines up. Sharp on scaled displays."""
+    side = round(size * ratio)
+    whole = QPixmap(side, side)
+    whole.fill(Qt.transparent)
+    if not picture.isNull():
+        painter = QPainter(whole)
+        painter.drawPixmap((side - picture.width()) // 2, (side - picture.height()) // 2, picture)
+        painter.end()
+    whole.setDevicePixelRatio(ratio)
+    return whole
+
+
 class ImagePicker(QDialog):
     def __init__(self, parent, w, title, images):
         super().__init__(parent)
@@ -71,7 +91,7 @@ class ImagePicker(QDialog):
         current = str(w.lastimg or w.preview or "")
         for path in images:
             item = QListWidgetItem(
-                QIcon(thumb(path)),
+                own_colours(thumb(path)),
                 time.strftime("%m.%d  %H:%M", time.localtime(path.stat().st_mtime)),
             )
             item.setData(Qt.UserRole, str(path))

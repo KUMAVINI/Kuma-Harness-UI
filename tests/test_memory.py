@@ -193,6 +193,7 @@ with tempfile.TemporaryDirectory() as t:
     assert not d.isVisible() and Memory(root).options["instructions"] == "LAST RULE"
 
     # Permissions and programs on the same window wait for the save button too.
+    patch.object(type(w.hub.programs), "ready", return_value=False).start()  # With or without REA on this PC.
     d = SettingsWindow(w, "files")
     d.show()
     box = d.tools.policies["create"]

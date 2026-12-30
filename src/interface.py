@@ -777,9 +777,10 @@ def build(w, models, out):
     gp.addLayout(recent_head)
     QShortcut("Ctrl+G", w, activated=lambda: open_results(w, "film" if w.pages.currentIndex() == 2 else ""))
     w.gallery = QListWidget()
-    w.gallery.setIconSize(QSize(63, 63))
+    w.gallery.setIconSize(QSize(55, 55))
     w.gallery.setSpacing(2)
     w.gallery.currentItemChanged.connect(w.view_image)
+    w.gallery.itemClicked.connect(w.click_image)
     w.gallery.itemDoubleClicked.connect(w.reuse)
     QShortcut(
         "Delete",
@@ -822,9 +823,9 @@ def build(w, models, out):
     )
     QShortcut("Ctrl+Shift+M", w, activated=lambda: open_usage(w, performance=True))
     side.addWidget(w.usageButton)
-    from updates import open_page
+    from updates import open_update
 
-    w.updateButton = btn("", open_page, "arrow", "nav", "#ffb473")
+    w.updateButton = btn("", lambda: open_update(w), "arrow", "nav", "#ffb473")
     w.updateButton.hide()
     side.addWidget(w.updateButton)
     system = QHBoxLayout()
