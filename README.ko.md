@@ -64,6 +64,7 @@ Windows에서 로컬 언어 모델로 대화하고 코드를 고치며, 이미�
 | 일러스트 | SDXL 전체 체크포인트 .safetensors | 일반 SDXL은 24단계, Turbo는 4단계를 선택합니다. |
 | 문장으로 이미지 생성, 이미지 수정 | Krea 2 Turbo와 편집용 LoRA | [파일 5개](#krea-2로-이미지-만들기와-수정하기)가 필요합니다. 비상업용으로만 쓸 수 있습니다. |
 | 더 큰 Qwen4 모델 | Compact, Balanced, Heretic v3 | [앱에서 받습니다](#qwen4-모델과-strata). NVIDIA GPU가 필요합니다. |
+| RAM보다 큰 모델(예: Mistral 5 Nano 95B) | `.basalt` 파일 | [Dolmen 엔진](#큰-모델과-dolmen-엔진)이 필요합니다. RTX 50 시리즈에서만 됩니다. |
 
 ### 앱에서 모델 받기
 
@@ -101,6 +102,16 @@ Compact, Balanced, Qwen4 Vision, Heretic v3는 별도 오픈소스 엔진인 [St
 - 엔진은 Strata가 기본으로 찾는 `%LOCALAPPDATA%\Strata\components`에 설치하며 1.2~2.3GB를 차지합니다. 나머지는 앱의 런타임 폴더에 둡니다. 이미 있는 Strata나 실행 프로필은 덮어쓰지 않습니다.
 - RTX 5070 12GB, RAM 32GB에서 다운로드를 빼고 엔진 설치와 네 항목 준비에 약 3분이 걸렸습니다. 대화 모델 세 개 모두 글 질문과 사진 질문에 답했습니다. CUDA 12 엔진은 시험하지 않았습니다.
 - RAM 32GB에서는 Balanced와 Heretic v3가 빠듯합니다. 먼저 다른 프로그램을 닫으세요.
+
+### 큰 모델과 Dolmen 엔진
+
+`.basalt` 모델은 [Dolmen](https://github.com/KUMAVINI/Dolmen)이나 [Basalt](https://github.com/jesdga95/basalt) 엔진으로 실행합니다. Dolmen은 Basalt를 개조해 RAM보다 큰 모델을 더 빠르게 돌리는 엔진입니다. 둘 다 앱에 들어 있지 않으므로 한 번 직접 설치합니다. NVIDIA RTX 50 시리즈가 필요합니다.
+
+1. [Dolmen 릴리즈](https://github.com/KUMAVINI/Dolmen/releases/latest)에서 ZIP을 받아 앱을 설치한 폴더 안의 `basalt` 폴더(기본 위치는 `%LOCALAPPDATA%\kuma-harness\basalt`)에 풉니다. 폴더가 없으면 만드세요. `basalt\dolmen-v1.1.0-windows-x64\bin`처럼 되어야 하고, 폴더 이름은 바꾸지 마세요.
+2. 그 안에서 [Dolmen 사용법](https://github.com/KUMAVINI/Dolmen/blob/main/README.ko.md#사용법)의 2단계(파이썬 준비)와 3단계(cuBLAS)를 따라 합니다. 5단계에서 모델도 받을 수 있습니다.
+3. 앱을 껐다 켜고 **내 모델 불러오기**에서 `.basalt` 파일을 고릅니다.
+
+**엔진 고르기:** **설정 → 대화 모델 → 실행 엔진**에서 모델마다 Dolmen이나 설치된 Basalt 버전을 고릅니다. **자동**은 Dolmen을 먼저 쓰고, 없으면 가장 새로운 Basalt를 씁니다. 지금 어떤 엔진으로 돌고 있는지도 여기에 나옵니다. 저장하면 다음 답변부터 적용됩니다.
 
 ### 첫 대화
 

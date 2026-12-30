@@ -62,6 +62,7 @@ In **Models**, **Remove from list** leaves the file alone. **Delete files** show
 | Illustration | Full SDXL checkpoint in .safetensors format | Use 24 steps for regular SDXL or 4 for Turbo. |
 | Images from sentences, image editing | Krea 2 Turbo with an editing LoRA | [Five files](#make-and-edit-images-with-krea-2). Non-commercial use only. |
 | Larger Qwen4 models | Compact, Balanced or Heretic v3 | [Get them in the app](#qwen4-models-and-strata). Needs an NVIDIA GPU. |
+| Models larger than your RAM, such as Mistral 5 Nano 95B | A `.basalt` file | Needs the [Dolmen engine](#larger-models-and-the-dolmen-engine) and an RTX 50 series card. |
 
 ### Download models in the app
 
@@ -99,6 +100,16 @@ Compact, Balanced, Qwen4 Vision and Heretic v3 run on [Strata](https://github.co
 - The engine goes to `%LOCALAPPDATA%\Strata\components`, where Strata itself looks for it, and takes 1.2 to 2.3 GB. Everything else stays in the app's runtime folder. An existing Strata setup or profile is never overwritten.
 - On an RTX 5070 12 GB with 32 GB of RAM, installing the engine and preparing all four took about three minutes after the download. All three chat models then answered a text question and a question about a photo. The CUDA 12 engine has not been tested here.
 - Balanced and Heretic v3 are tight on 32 GB of RAM. Close other programs first.
+
+### Larger models and the Dolmen engine
+
+`.basalt` models run on [Dolmen](https://github.com/KUMAVINI/Dolmen) or [Basalt](https://github.com/jesdga95/basalt). Dolmen is a modified version of Basalt that is faster with models larger than your RAM. Neither is part of the app, so you install the engine once yourself. You need an NVIDIA RTX 50 series card.
+
+1. Get the ZIP from [Dolmen's releases](https://github.com/KUMAVINI/Dolmen/releases/latest) and extract it into the `basalt` folder where you installed the app, by default `%LOCALAPPDATA%\kuma-harness\basalt`. Create that folder if it is missing. The result should look like `basalt\dolmen-v1.1.0-windows-x64\bin`. Keep the folder's name.
+2. In that folder, follow steps 2 (Python parts) and 3 (cuBLAS) of [Dolmen's guide](https://github.com/KUMAVINI/Dolmen#get-started). Step 5 lists models to download.
+3. Restart the app, choose **Import model** and select the `.basalt` file.
+
+**Choosing the engine:** in **Settings → Chat model → Engine** you pick Dolmen or an installed Basalt version for each model. **Auto** takes Dolmen first, then the newest Basalt. The same place shows which engine is running. A saved change applies from the next reply.
 
 ### First chat
 

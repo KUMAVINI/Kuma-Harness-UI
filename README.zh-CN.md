@@ -62,6 +62,7 @@ kuma-harness 是一款基于 PySide6 的 Windows 桌面应用，可以用本地�
 | 插画 | .safetensors 格式的完整 SDXL 检查点 | 普通 SDXL 用 24 步，Turbo 用 4 步。 |
 | 用句子生成图像、修改图像 | Krea 2 Turbo 和编辑 LoRA | [需要五个文件](#用-krea-2-生成和修改图像)。仅限非商业用途。 |
 | 更大的 Qwen4 模型 | Compact、Balanced 或 Heretic v3 | [在应用中下载](#qwen4-模型与-strata)。需要 NVIDIA GPU。 |
+| 比内存更大的模型（如 Mistral 5 Nano 95B） | `.basalt` 文件 | 需要 [Dolmen 引擎](#更大的模型与-dolmen-引擎)和 RTX 50 系列显卡。 |
 
 ### 在应用中下载模型
 
@@ -99,6 +100,16 @@ Compact、Balanced、Qwen4 Vision 和 Heretic v3 通过独立的开源引擎 [St
 - 引擎安装在 Strata 默认查找的 `%LOCALAPPDATA%\Strata\components`，占用 1.2 到 2.3 GB。其余内容保存在应用的运行时文件夹中。已有的 Strata 和运行配置不会被覆盖。
 - 在 RTX 5070 12 GB 和 32 GB RAM 的电脑上，不计下载时间，安装引擎并准备全部四项约需三分钟。三个对话模型都正确回答了文字问题和照片问题。CUDA 12 引擎尚未测试。
 - 32 GB RAM 运行 Balanced 和 Heretic v3 时较为紧张，请先关闭其他程序。
+
+### 更大的模型与 Dolmen 引擎
+
+`.basalt` 模型由 [Dolmen](https://github.com/KUMAVINI/Dolmen) 或 [Basalt](https://github.com/jesdga95/basalt) 引擎运行。Dolmen 是 Basalt 的修改版，运行比内存更大的模型时更快。两者都不包含在应用中，需要自行安装一次。需要 NVIDIA RTX 50 系列显卡。
+
+1. 从 [Dolmen 发布页](https://github.com/KUMAVINI/Dolmen/releases/latest)下载 ZIP，解压到应用安装位置中的 `basalt` 文件夹（默认是 `%LOCALAPPDATA%\kuma-harness\basalt`），没有该文件夹时请新建。结果应类似 `basalt\dolmen-v1.1.0-windows-x64\bin`，请不要更改文件夹名称。
+2. 在该文件夹中按照 [Dolmen 说明](https://github.com/KUMAVINI/Dolmen#get-started)完成第 2 步（Python）和第 3 步（cuBLAS）。第 5 步列出了可下载的模型。
+3. 重新启动应用，点击**导入模型**并选择 `.basalt` 文件。
+
+**选择引擎：** 在**设置 → 对话模型 → 运行引擎**中可为每个模型选择 Dolmen 或已安装的 Basalt 版本。**自动**优先使用 Dolmen，没有时使用最新的 Basalt。这里也会显示当前运行的引擎。保存后从下一次回复起生效。
 
 ### 第一次对话
 

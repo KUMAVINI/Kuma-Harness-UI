@@ -15,7 +15,7 @@ from PySide6.QtGui import QDesktopServices
 
 from lang import CODE, tr
 
-VERSION = "1.3"  # Raise it before each release.
+VERSION = "1.4"  # Raise it before each release.
 PAGE = "https://github.com/KUMAVINI/Kuma-Harness-UI/releases"
 LATEST = "https://api.github.com/repos/KUMAVINI/Kuma-Harness-UI/releases/latest"
 FILES = "https://github.com/KUMAVINI/"  # A ZIP from anywhere else is not installed.
