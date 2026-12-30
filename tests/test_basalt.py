@@ -65,20 +65,21 @@ with TemporaryDirectory() as tmp:
         cmd, cwd = basalt_engine.command(root, dict(entry, arch=arch))
         assert cwd == own
         assert (cmd[cmd.index("--spec") + 1] if "--spec" in cmd else None) == rows
-    # Kimberlite is the automatic choice once it is there. A chosen engine stays chosen.
-    kim = root / "basalt" / "kimberlite-v1.0.0-windows-x64"
-    for file in ("bin/basalt.exe", "tools/model_file.py", ".venv/Scripts/python.exe"):
-        (kim / file).parent.mkdir(parents=True, exist_ok=True)
-        (kim / file).touch()
+    # Dolmen is the automatic choice once it is there, also under its first name. A chosen engine stays chosen.
+    for name in ("kimberlite-v1.0.0", "dolmen-v1.0.1"):
+        ours = root / "basalt" / (name + "-windows-x64")
+        for file in ("bin/basalt.exe", "tools/model_file.py", ".venv/Scripts/python.exe"):
+            (ours / file).parent.mkdir(parents=True, exist_ok=True)
+            (ours / file).touch()
+        cmd, cwd = basalt_engine.command(root, dict(entry, arch=""))
+        assert cwd == ours and cmd[cmd.index("--spec") + 1] == "32"
     assert [basalt_engine.title(x) for x in basalt_engine.engines(root)] == [
-        "Kimberlite 1.0.0", "Basalt 0.12.0 (kuma.1)", "Basalt 0.12.0", "Basalt 0.8.0"]
-    cmd, cwd = basalt_engine.command(root, dict(entry, arch=""))
-    assert cwd == kim and cmd[cmd.index("--spec") + 1] == "32"
+        "Dolmen 1.0.1", "Kimberlite 1.0.0", "Basalt 0.12.0 (kuma.1)", "Basalt 0.12.0", "Basalt 0.8.0"]
     official = dict(entry, arch="", basalt_engine="basalt-v0.12.0-windows-x64")
     cmd, cwd = basalt_engine.command(root, official)
     assert cwd.name == official["basalt_engine"] and "--spec" not in cmd
     assert basalt_engine.engine_name(root, official) == "Basalt 0.12.0"
-    assert basalt_engine.command(root, dict(entry, arch="", basalt_engine="basalt-v9-windows-x64"))[1] == kim
+    assert basalt_engine.command(root, dict(entry, arch="", basalt_engine="basalt-v9-windows-x64"))[1] == ours
     # Every pack gets a cache format its engine accepts; an unknown one gets the engine's own default.
     for arch, asked, used in (("mistral5", None, "fp8"), ("mistral5", "fp16", "fp8"), ("mistral5", "int8", "int8"),
                               ("", "fp8", "int8"), ("other", None, None)):

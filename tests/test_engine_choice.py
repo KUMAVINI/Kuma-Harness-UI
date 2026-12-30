@@ -12,7 +12,7 @@ from pathlib import Path
 from types import SimpleNamespace
 
 root = Path(temp.name)
-for name in ("kimberlite-v1.0.0", "basalt-v0.12.0"):
+for name in ("dolmen-v1.0.1", "basalt-v0.12.0"):
     for file in ("bin/basalt.exe", "tools/model_file.py", ".venv/Scripts/python.exe"):
         path = root / "basalt" / (name + "-windows-x64") / file
         path.parent.mkdir(parents=True, exist_ok=True)
@@ -44,9 +44,9 @@ def rows(box):
 
 d = SettingsWindow(w, "model")
 assert not d.basaltCard.isHidden() and d.strataCard.isHidden() and not d.dirty()
-assert rows(d.basaltEngine) == [("자동 · Kimberlite 1.0.0", ""), ("Kimberlite 1.0.0", "kimberlite-v1.0.0-windows-x64"),
+assert rows(d.basaltEngine) == [("자동 · Dolmen 1.0.1", ""), ("Dolmen 1.0.1", "dolmen-v1.0.1-windows-x64"),
                                 ("Basalt 0.12.0", "basalt-v0.12.0-windows-x64")]
-assert d.engineNow.text().startswith("다음에 실행할 엔진: <b>Kimberlite 1.0.0</b>")
+assert d.engineNow.text().startswith("다음에 실행할 엔진: <b>Dolmen 1.0.1</b>")
 assert rows(d.basaltCache) == [("자동 · FP8", ""), ("FP8", "fp8"), ("INT8", "int8")]
 d.memModel.setCurrentIndex(d.memModel.findData(SMALL))
 assert rows(d.basaltCache) == [("자동 · INT8", ""), ("INT8", "int8"), ("FP16", "fp16")] and not d.dirty()
@@ -58,13 +58,13 @@ assert d.dirty() and d.engineNow.text().startswith("다음에 실행할 엔진: 
 assert d.apply_changes() and not d.dirty()
 again = Catalog(studio.APP, root, studio.MODELS)
 assert again.command(BIG)[1].name == "basalt-v0.12.0-windows-x64"
-assert again.command(SMALL)[1].name == "kimberlite-v1.0.0-windows-x64"
+assert again.command(SMALL)[1].name == "dolmen-v1.0.1-windows-x64"
 
 # While the model is loaded, the name is that of the engine it was started with.
-w.server, w.active, w.engineName = SimpleNamespace(poll=lambda: None), BIG, "Kimberlite 1.0.0"
+w.server, w.active, w.engineName = SimpleNamespace(poll=lambda: None), BIG, "Dolmen 1.0.1"
 d.show_engine()
-assert d.engineNow.text().startswith("지금 실행 중: <b>Kimberlite 1.0.0</b>")
+assert d.engineNow.text().startswith("지금 실행 중: <b>Dolmen 1.0.1</b>")
 w.task_controls()
-assert w.localState.text() == "모델 실행 중 · Kimberlite 1.0.0"
+assert w.localState.text() == "모델 실행 중 · Dolmen 1.0.1"
 w.server, w.active = None, ""
 print("ENGINE CHOICE OK")

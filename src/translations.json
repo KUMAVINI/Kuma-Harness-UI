@@ -9116,9 +9116,9 @@
   "en": "Engine at the next start: {0}",
   "zh": "下次启动使用的引擎：{0}"
  },
- "자동은 Kimberlite가 설치되어 있으면 먼저 씁니다.": {
-  "en": "Automatic uses Kimberlite first when it is installed.",
-  "zh": "选择“自动”时，如果已安装 Kimberlite，会优先使用。"
+ "자동은 Dolmen이 설치되어 있으면 먼저 씁니다.": {
+  "en": "Automatic uses Dolmen first when it is installed.",
+  "zh": "选择“自动”时，如果已安装 Dolmen，会优先使用。"
  },
  "파일이 없어진 모델을 목록에서 뺐습니다 · {0}": {
   "en": "Models whose file is gone were taken off the list · {0}",

@@ -690,7 +690,7 @@ class SettingsWindow(QDialog):
         entry = dict(basalt_engine=self.basaltEngine.currentData() or "")
         words = tr("지금 실행 중: {0}") if name else tr("다음에 실행할 엔진: {0}")
         name = f"<b>{escape(name or basalt_engine.engine_name(w.catalog.root, entry))}</b>"
-        self.engineNow.setText(words.replace("{0}", name) + "<br>" + tr("자동은 Kimberlite가 설치되어 있으면 먼저 씁니다."))
+        self.engineNow.setText(words.replace("{0}", name) + "<br>" + tr("자동은 Dolmen이 설치되어 있으면 먼저 씁니다."))
 
     def load_chat(self, values):
         for box, key in (

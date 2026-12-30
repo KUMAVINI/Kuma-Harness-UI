@@ -16,18 +16,18 @@ def version(folder):
 
 
 def title(folder):
-    """kimberlite-v1.0.0-windows-x64 is shown as Kimberlite 1.0.0."""
-    m = re.fullmatch(r"(basalt|kimberlite)-v([\d.]+)(?:-(.+))?-windows-x64", folder.name)
+    """dolmen-v1.0.1-windows-x64 is shown as Dolmen 1.0.1."""
+    m = re.fullmatch(r"(basalt|dolmen|kimberlite)-v([\d.]+)(?:-(.+))?-windows-x64", folder.name)
     if not m:
         return "Basalt"
     return f"{m[1].capitalize()} {m[2]}" + (f" ({m[3]})" if m[3] else "")
 
 
 def engines(root):
-    """The complete engines, the automatic choice first: Kimberlite, then the newest Basalt."""
+    """The complete engines, the automatic choice first: Dolmen (its first version was called Kimberlite), then the newest Basalt."""
     base = Path(root) / "basalt"
     found = [base]
-    for kind in ("kimberlite", "basalt"):
+    for kind in ("dolmen", "kimberlite", "basalt"):
         found += sorted(base.glob(kind + "-*-windows-x64"), key=version, reverse=True)
     return [folder for folder in found if all((folder / f).is_file() for f in (
         "bin/basalt.exe", "tools/model_file.py", ".venv/Scripts/python.exe"))]
@@ -87,9 +87,9 @@ def command(root, entry, vision=False):
     args = [str(folder / "bin/basalt.exe"), "serve", "--model", str(Path(entry["path"]).resolve()),
             "--alias", "kuma-basalt", "--host", "127.0.0.1", "--port", "8080", "--gpu", "0",
             *(["--kv", kv] if formats else []), "--max-context", str(entry["context"])]
-    # Kimberlite copies known text faster with wider windows. Basalt's releases keep their defaults.
+    # Dolmen copies known text faster with wider windows. Basalt's releases keep their defaults.
     rows = {"": "32", "qwen4exp": "32", "gemma4": "16"}.get(arch)
-    if rows and ("-kuma." in folder.name or folder.name.startswith("kimberlite-")):
+    if rows and ("-kuma." in folder.name or folder.name.startswith(("dolmen-", "kimberlite-"))):
         args.extend(["--spec", rows])
     if vision:
         if not entry.get("vision"):
