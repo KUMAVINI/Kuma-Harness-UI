@@ -103,10 +103,10 @@ Compact、Balanced、Qwen4 Vision 和 Heretic v3 通过独立的开源引擎 [St
 
 ### 更大的模型与 Dolmen 引擎
 
-`.basalt` 模型由 [Dolmen](https://github.com/KUMAVINI/Dolmen) 或 [Basalt](https://github.com/jesdga95/basalt) 引擎运行。Dolmen 是 Basalt 的修改版，运行比内存更大的模型时更快。两者都不包含在应用中，需要自行安装一次。需要 NVIDIA RTX 50 系列显卡。
+`.basalt` 模型由 [Dolmen](https://github.com/KUMAVINI/Dolmen) 或 [Basalt](https://github.com/jesdga95/basalt) 引擎运行。Dolmen 是 Basalt 的修改版，运行比内存更大的模型时更快。两者都不包含在应用中，需要单独安装一次。需要 NVIDIA RTX 50 系列显卡。
 
-1. 从 [Dolmen 发布页](https://github.com/KUMAVINI/Dolmen/releases/latest)下载 ZIP，解压到应用安装位置中的 `basalt` 文件夹（默认是 `%LOCALAPPDATA%\kuma-harness\basalt`），没有该文件夹时请新建。结果应类似 `basalt\dolmen-v1.1.0-windows-x64\bin`，请不要更改文件夹名称。
-2. 在该文件夹中按照 [Dolmen 说明](https://github.com/KUMAVINI/Dolmen#get-started)完成第 2 步（Python）和第 3 步（cuBLAS）。第 5 步列出了可下载的模型。
+1. 从 [Dolmen 发布页](https://github.com/KUMAVINI/Dolmen/releases/latest)下载 ZIP，解压到应用安装位置中的 `basalt` 文件夹（默认是 `%LOCALAPPDATA%\kuma-harness\basalt`），没有该文件夹时请新建。结果应类似 `basalt\dolmen-v1.1.1-windows-x64\bin`，请不要更改文件夹名称。
+2. 在该文件夹中双击 `Install.cmd` 并选择模型。它会下载所需的全部内容，并把模型保存在其中的 `models` 文件夹。完成后 Dolmen 会自动启动，要在应用中使用请先关闭该窗口。
 3. 重新启动应用，点击**导入模型**并选择 `.basalt` 文件。
 
 **选择引擎：** 在**设置 → 对话模型 → 运行引擎**中可为每个模型选择 Dolmen 或已安装的 Basalt 版本。**自动**优先使用 Dolmen，没有时使用最新的 Basalt。这里也会显示当前运行的引擎。保存后从下一次回复起生效。

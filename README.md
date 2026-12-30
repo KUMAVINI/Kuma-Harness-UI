@@ -103,10 +103,10 @@ Compact, Balanced, Qwen4 Vision and Heretic v3 run on [Strata](https://github.co
 
 ### Larger models and the Dolmen engine
 
-`.basalt` models run on [Dolmen](https://github.com/KUMAVINI/Dolmen) or [Basalt](https://github.com/jesdga95/basalt). Dolmen is a modified version of Basalt that is faster with models larger than your RAM. Neither is part of the app, so you install the engine once yourself. You need an NVIDIA RTX 50 series card.
+`.basalt` models run on [Dolmen](https://github.com/KUMAVINI/Dolmen) or [Basalt](https://github.com/jesdga95/basalt). Dolmen is a modified version of Basalt that is faster with models larger than your RAM. Neither is part of the app, so you install the engine once separately. You need an NVIDIA RTX 50 series card.
 
-1. Get the ZIP from [Dolmen's releases](https://github.com/KUMAVINI/Dolmen/releases/latest) and extract it into the `basalt` folder where you installed the app, by default `%LOCALAPPDATA%\kuma-harness\basalt`. Create that folder if it is missing. The result should look like `basalt\dolmen-v1.1.0-windows-x64\bin`. Keep the folder's name.
-2. In that folder, follow steps 2 (Python parts) and 3 (cuBLAS) of [Dolmen's guide](https://github.com/KUMAVINI/Dolmen#get-started). Step 5 lists models to download.
+1. Get the ZIP from [Dolmen's releases](https://github.com/KUMAVINI/Dolmen/releases/latest) and extract it into the `basalt` folder where you installed the app, by default `%LOCALAPPDATA%\kuma-harness\basalt`. Create that folder if it is missing. The result should look like `basalt\dolmen-v1.1.1-windows-x64\bin`. Keep the folder's name.
+2. In that folder, double-click `Install.cmd` and pick a model. It gets everything it needs and saves the model in its `models` folder. Dolmen starts when it is done. Close that window to use the model in the app.
 3. Restart the app, choose **Import model** and select the `.basalt` file.
 
 **Choosing the engine:** in **Settings → Chat model → Engine** you pick Dolmen or an installed Basalt version for each model. **Auto** takes Dolmen first, then the newest Basalt. The same place shows which engine is running. A saved change applies from the next reply.
